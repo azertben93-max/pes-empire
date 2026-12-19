@@ -386,7 +386,7 @@ async function loadRegistrations() {
     const accept = document.createElement("button");
     accept.className = "accept-btn";
     accept.textContent = "قبول اللاعب";
-    accept.onclick = () => updateRegistration(r.id, "accepted");
+    accept.onclick = () => updateRegistration(r.id, "approved");
 
     const reject = document.createElement("button");
     reject.className = "reject-btn";
