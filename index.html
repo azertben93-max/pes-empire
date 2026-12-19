@@ -300,5 +300,29 @@ async function adminLogin() {
  <button onclick="showAdminPanel()" style="position:fixed;bottom:15px;right:15px;z-index:9999;background:#d4af37;color:#000;padding:13px;border:0;border-radius:10px;font-weight:bold">
 👑 دخول المنظم
  </button>
+ <section id="admin-tools" style="display:none;background:#111;color:white;padding:20px;margin:20px;border:1px solid #d4af37;border-radius:12px">
+<h2 style="color:#d4af37">👑 PES EMPIRE | الإدارة</h2>
+<button onclick="loadRegistrations()">طلبات التسجيل</button>
+<div id="registrations-list"></div>
+</section>
+
+<script>
+async function loadRegistrations(){
+ const box=document.getElementById("registrations-list");
+ box.textContent="جار تحميل الطلبات...";
+ const {data,error}=await adminClient
+ .from("registrations")
+ .select("*")
+ .order("created_at",{ascending:false});
+ if(error){box.textContent="خطأ: "+error.message;return;}
+ box.innerHTML="";
+ data.forEach(r=>{
+  const item=document.createElement("div");
+  item.style="padding:12px;border-bottom:1px solid #d4af37";
+  item.textContent=r.game_username+" | "+r.player_id+" | "+r.status;
+  box.appendChild(item);
+ });
+}
+</script>
 </body>
 </html>
