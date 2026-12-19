@@ -293,8 +293,8 @@ async function adminLogin() {
     message.textContent = "هذا الحساب ليس حساب منظم مخولاً.";
     return;
   }
-
-  message.textContent = "تم تسجيل الدخول بنجاح. سنضيف أدوات الإدارة في الخطوة التالية.";
+message.textContent = "تم تسجيل الدخول بنجاح.";
+document.getElementById("admin-tools").style.display = "block";
 }
 </script>
  <button onclick="showAdminPanel()" style="position:fixed;bottom:15px;right:15px;z-index:9999;background:#d4af37;color:#000;padding:13px;border:0;border-radius:10px;font-weight:bold">
