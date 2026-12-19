@@ -249,6 +249,53 @@ document.getElementById("registrationForm").addEventListener("submit",async func
  }
 });
 </script>
+<!-- PES EMPIRE ADMIN PANEL -->
+<section id="admin-panel" style="display:none;background:#111;color:#fff;padding:25px;margin:20px auto;max-width:700px;border:1px solid #d4af37;border-radius:12px">
+  <h2 style="color:#d4af37">👑 PES EMPIRE | لوحة المنظم</h2>
+  <p>تسجيل دخول المنظم</p>
+  <input id="admin-email" type="email" placeholder="البريد الإلكتروني" style="display:block;width:100%;padding:12px;margin:10px 0">
+  <input id="admin-password" type="password" placeholder="كلمة المرور" style="display:block;width:100%;padding:12px;margin:10px 0">
+  <button onclick="adminLogin()" style="padding:12px;background:#d4af37;border:0;border-radius:6px">دخول</button>
+  <p id="admin-message"></p>
+</section>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const adminClient = window.supabase.createClient(
+  "https://eimxtybsbddpjrlfqoil.supabase.co",
+  "sb_publishable_z_-S6pzvDomE7l4gm0mACw_KRcC8gYZ"
+);
+
+function showAdminPanel() {
+  document.getElementById("admin-panel").style.display = "block";
+}
+
+async function adminLogin() {
+  const email = document.getElementById("admin-email").value.trim();
+  const password = document.getElementById("admin-password").value;
+  const message = document.getElementById("admin-message");
+  message.textContent = "جارٍ التحقق...";
+
+  const {data, error} = await adminClient.auth.signInWithPassword({
+    email, password
+  });
+
+  if (error) {
+    message.textContent = "تعذر الدخول: " + error.message;
+    return;
+  }
+
+  const {data: allowed, error: checkError} =
+    await adminClient.rpc("is_pes_admin");
+
+  if (checkError || allowed !== true) {
+    await adminClient.auth.signOut();
+    message.textContent = "هذا الحساب ليس حساب منظم مخولاً.";
+    return;
+  }
+
+  message.textContent = "تم تسجيل الدخول بنجاح. سنضيف أدوات الإدارة في الخطوة التالية.";
+}
+</script>
 </body>
 </html>
