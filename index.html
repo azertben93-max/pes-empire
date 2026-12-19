@@ -26,11 +26,13 @@ select{width:100%;padding:12px;background:#222;color:white;border:1px solid #d5a
 .message{padding:12px;border-radius:8px;margin-top:12px;display:none;line-height:1.7}
 .success{background:#15351f;color:#a7efb7}
 .error{background:#451d1d;color:#ffbaba}
-table{width:100%;border-collapse:collapse}
-td,th{padding:10px;border-bottom:1px solid #444;text-align:center}
-th{color:#e5bd50}
+.clubs-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.club{background:#222;border:1px solid #51401c;border-radius:10px;padding:15px;text-align:center;color:#fff}
+.club-name{font-weight:bold;color:#e5bd50}
 footer{text-align:center;padding:25px;color:#888}
-@media(max-width:500px){.leagues{grid-template-columns:1fr}}
+@media(max-width:500px){
+.leagues,.clubs-grid{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -48,25 +50,30 @@ footer{text-align:center;padding:25px;color:#888}
 <select id="season">
 <option value="S1">الموسم الأول S1</option>
 <option value="S2">الموسم الثاني S2</option>
-<option value="S3">الموسم الثالث S3</option>
+<option value="S3" selected>الموسم الثالث S3</option>
 </select>
 <p class="muted">اختر الموسم الذي تريد متابعة منافساته.</p>
 </div>
 
 <h2>🌍 الدوريات الأربعة</h2>
 <div class="leagues">
-<div class="league" onclick="openLeague('🇪🇸 الدوري الإسباني')">
+
+<div class="league" onclick="openLeague('es','🇪🇸 الدوري الإسباني')">
 <div class="flag">🇪🇸</div><h3>الدوري الإسباني</h3>
 </div>
-<div class="league" onclick="openLeague('🇮🇹 الدوري الإيطالي')">
+
+<div class="league" onclick="openLeague('it','🇮🇹 الدوري الإيطالي')">
 <div class="flag">🇮🇹</div><h3>الدوري الإيطالي</h3>
 </div>
-<div class="league" onclick="openLeague('🏴 الدوري الإنجليزي')">
-<div class="flag">🏴</div><h3>الدوري الإنجليزي</h3>
+
+<div class="league" onclick="openLeague('en','🇬🇧 الدوري الإنجليزي')">
+<div class="flag">🇬🇧</div><h3>الدوري الإنجليزي</h3>
 </div>
-<div class="league" onclick="openLeague('🇫🇷 الدوري الفرنسي')">
+
+<div class="league" onclick="openLeague('fr','🇫🇷 الدوري الفرنسي')">
 <div class="flag">🇫🇷</div><h3>الدوري الفرنسي</h3>
 </div>
+
 </div>
 
 <div class="panel">
@@ -93,17 +100,18 @@ footer{text-align:center;padding:25px;color:#888}
 
 <section id="leaguePage" class="hidden">
 <button onclick="goHome()">← العودة</button>
+
 <div class="panel">
 <h2 id="leagueTitle"></h2>
 <p id="seasonTitle" class="muted"></p>
+
+<h3>⚽ أندية الدوري</h3>
+<p id="clubsMessage" class="muted">جارٍ تحميل الأندية...</p>
+<div id="clubsList" class="clubs-grid"></div>
+
 <h3>📊 جدول الترتيب</h3>
 <p class="muted">سيظهر ترتيب الفرق هنا بعد اعتماد الفرق وإدخال النتائج.</p>
-<div style="overflow-x:auto">
-<table>
-<thead><tr><th>#</th><th>الفريق</th><th>لعب</th><th>النقاط</th></tr></thead>
-<tbody><tr><td colspan="4">لا توجد فرق معتمدة حالياً.</td></tr></tbody>
-</table>
-</div>
+
 <h3>⚽ المباريات</h3>
 <p class="muted">ستظهر المباريات والنتائج هنا بعد إعداد جدول البطولة.</p>
 </div>
@@ -116,13 +124,57 @@ footer{text-align:center;padding:25px;color:#888}
 const SUPABASE_URL = "https://eimxtybsbddpjrlfqoil.supabase.co";
 const SUPABASE_KEY = "sb_publishable_z_-S6pzvDomE7l4gm0mACw_KRcC8gYZ";
 
-function openLeague(name){
+async function openLeague(id,name){
  document.getElementById("home").classList.add("hidden");
  document.getElementById("leaguePage").classList.remove("hidden");
  document.getElementById("leagueTitle").textContent=name;
  document.getElementById("seasonTitle").textContent=
  "الموسم المختار: "+document.getElementById("season").value;
+
+ const list=document.getElementById("clubsList");
+ const msg=document.getElementById("clubsMessage");
+ list.innerHTML="";
+ msg.textContent="جارٍ تحميل الأندية...";
+
  window.scrollTo(0,0);
+
+ try{
+  const response=await fetch(
+   SUPABASE_URL+"/rest/v1/clubs?select=id,name,league_id&league_id=eq."+id+"&order=name.asc",
+   {
+    headers:{
+     "apikey":SUPABASE_KEY,
+     "Authorization":"Bearer "+SUPABASE_KEY
+    }
+   }
+  );
+
+  if(!response.ok) throw new Error("تعذر تحميل الأندية.");
+
+  const clubs=await response.json();
+
+  if(clubs.length===0){
+   msg.textContent="لا توجد أندية في هذا الدوري.";
+   return;
+  }
+
+  clubs.forEach(club=>{
+   const card=document.createElement("div");
+   card.className="club";
+
+   const name=document.createElement("div");
+   name.className="club-name";
+   name.textContent=club.name;
+
+   card.appendChild(name);
+   list.appendChild(card);
+  });
+
+  msg.textContent="عدد الأندية: "+clubs.length;
+
+ }catch(error){
+  msg.textContent="حدث خطأ أثناء تحميل الأندية. حاول مرة أخرى.";
+ }
 }
 
 function goHome(){
@@ -179,7 +231,7 @@ document.getElementById("registrationForm").addEventListener("submit",async func
    if(error.code==="23505"){
     throw new Error("هذا Player ID مسجل من قبل.");
    }
-   throw new Error(error.message || "تعذر إرسال الطلب. حاول مرة أخرى.");
+   throw new Error(error.message || "تعذر إرسال الطلب.");
   }
 
   message.className="message success";
