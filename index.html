@@ -324,5 +324,96 @@ async function loadRegistrations(){
  });
 }
 </script>
+ 
+<style>
+.admin-action {
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-top:12px;
+}
+.admin-action button { flex:1; }
+.accept-btn { background:#218838; color:white; }
+.reject-btn { background:#b52b35; color:white; }
+.pending-card {
+  background:#202020;
+  border:1px solid #d5a72b;
+  border-radius:10px;
+  padding:15px;
+  margin:12px 0;
+}
+</style>
+
+<script>
+async function loadRegistrations() {
+  const box = document.getElementById("registrations-list");
+  box.textContent = "جار تحميل الطلبات...";
+
+  const { data, error } = await adminClient
+    .from("registrations")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    box.textContent = "خطأ: " + error.message;
+    return;
+  }
+
+  box.innerHTML = "";
+
+  if (!data || data.length === 0) {
+    box.textContent = "لا توجد طلبات تسجيل.";
+    return;
+  }
+
+  data.forEach(r => {
+    const card = document.createElement("div");
+    card.className = "pending-card";
+
+    const info = document.createElement("div");
+    info.textContent =
+      "اللاعب: " + r.game_username +
+      " | ID: " + r.player_id +
+      " | التقييم: " + r.squad_rating +
+      " | الحالة: " + r.status;
+
+    const contact = document.createElement("p");
+    contact.textContent = "التواصل: " + (r.contact || "غير متوفر");
+
+    const actions = document.createElement("div");
+    actions.className = "admin-action";
+
+    const accept = document.createElement("button");
+    accept.className = "accept-btn";
+    accept.textContent = "قبول اللاعب";
+    accept.onclick = () => updateRegistration(r.id, "accepted");
+
+    const reject = document.createElement("button");
+    reject.className = "reject-btn";
+    reject.textContent = "رفض الطلب";
+    reject.onclick = () => updateRegistration(r.id, "rejected");
+
+    actions.append(accept, reject);
+    card.append(info, contact, actions);
+    box.appendChild(card);
+  });
+}
+
+async function updateRegistration(id, status) {
+  const { error } = await adminClient
+    .from("registrations")
+    .update({ status: status })
+    .eq("id", id);
+
+  if (error) {
+    alert("تعذر تحديث الطلب: " + error.message);
+    return;
+  }
+
+  alert(status === "accepted" ? "تم قبول اللاعب بنجاح" : "تم رفض الطلب");
+  await loadRegistrations();
+}
+</script>
+
 </body>
 </html>
