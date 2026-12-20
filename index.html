@@ -60,11 +60,11 @@ table{width:100%;border-collapse:collapse;margin-top:10px;min-width:520px}th,td{
  </div>
 </section>
 
-<section id="adminLogin" class="panel admin-box">
+<section id="adminLoginSection" class="panel admin-box">
  <h2>👑 دخول المنظم</h2>
  <input id="adminEmail" type="email" placeholder="البريد الإلكتروني">
  <input id="adminPassword" type="password" placeholder="كلمة المرور">
- <button type="button" onclick="loginOrganizer()">دخول لوحة الإدارة</button>
+ <button type="button" id="loginOrganizerButton">دخول لوحة الإدارة</button>
  <div id="loginMessage" class="msg hidden"></div>
 </section>
 
@@ -146,14 +146,23 @@ $("registrationForm").addEventListener("submit",async e=>{
  $("submitButton").disabled=false;
 });
 async function loginOrganizer(){
- showMsg("loginMessage","جارٍ التحقق...");
- const {error}=await db.auth.signInWithPassword({email:$("adminEmail").value.trim(),password:$("adminPassword").value});
- if(error){showMsg("loginMessage","تعذر الدخول: "+error.message,"error");return}
- const {data,error:authError}=await db.rpc("is_pes_admin");
- if(authError||data!==true){await db.auth.signOut();showMsg("loginMessage","هذا الحساب لا يملك صلاحية المنظم.","error");return}
- $("adminLogin").classList.add("hidden");$("adminPanel").classList.remove("hidden");startRegistrationAlerts();adminTab("matches");
+ const button=$("loginOrganizerButton");
+ try{
+  showMsg("loginMessage","جارٍ التحقق...");
+  if(!window.supabase){showMsg("loginMessage","تعذر تحميل خدمة تسجيل الدخول. حدّث الصفحة وحاول مجدداً.","error");return}
+  const email=$("adminEmail").value.trim(),password=$("adminPassword").value;
+  if(!email||!password){showMsg("loginMessage","أدخل البريد الإلكتروني وكلمة المرور أولاً.","error");return}
+  if(button)button.disabled=true;
+  const {error}=await db.auth.signInWithPassword({email,password});
+  if(error){showMsg("loginMessage","تعذر الدخول: "+error.message,"error");return}
+  const {data,error:authError}=await db.rpc("is_pes_admin");
+  if(authError||data!==true){await db.auth.signOut();showMsg("loginMessage",authError?"تعذر التحقق من صلاحية المنظم: "+authError.message:"هذا الحساب لا يملك صلاحية المنظم.","error");return}
+  $("adminLoginSection").classList.add("hidden");$("adminPanel").classList.remove("hidden");startRegistrationAlerts();adminTab("matches");
+ }catch(e){showMsg("loginMessage","حدث خطأ: "+(e?.message||String(e)),"error")}
+ finally{if(button)button.disabled=false}
 }
-async function adminLogout(){await db.auth.signOut();$("adminPanel").classList.add("hidden");$("adminLogin").classList.remove("hidden")}
+$("loginOrganizerButton").addEventListener("click",loginOrganizer);
+async function adminLogout(){await db.auth.signOut();$("adminPanel").classList.add("hidden");$("adminLoginSection").classList.remove("hidden")}
 function adminTab(tab){if(tab==="matches")loadMatchesAdmin();if(tab==="standings")loadStandingsAdmin();if(tab==="registrations")loadRegistrations();if(tab==="teams")loadTeamsAdmin();if(tab==="seasons")loadSeasonsAdmin();if(tab==="news")loadNewsAdmin()}
 async function loadMatchesAdmin(){
  const [{data:matches,error},{data:teams},{data:ls}]=await Promise.all([db.from("matches").select("*").order("league_id").order("round_number"),db.from("teams").select("*").order("team_name"),db.from("leagues").select("*").order("id")]);
@@ -199,12 +208,4 @@ async function generateRounds(){
 async function createMatch(){
  const league_id=$("newMatchLeague").value,round_number=Number($("newMatchRound").value),home_team=$("newMatchHome").value,away_team=$("newMatchAway").value;
  if(!round_number||round_number<1||!home_team||!away_team||home_team===away_team){alert("أدخل رقم الجولة واختر فريقين مختلفين.");return}
- const {error}=await db.from("matches").insert({league_id,round_number,home_team,away_team});
- if(error)alert("تعذر إنشاء المباراة: "+error.message);else{alert("تم إنشاء المباراة.");loadMatchesAdmin()}
-}
-async function enterScore(id,oldHome,oldAway){
- const h=prompt("أدخل أهداف الفريق الأول:",oldHome??"");if(h===null)return;
- const a=prompt("أدخل أهداف الفريق الثاني:",oldAway??"");if(a===null)return;
- if(!/^\d+$/.test(h)||!/^\d+$/.test(a)){alert("اكتب أرقاماً صحيحة من صفر فما فوق.");return}
- const {error}=await db.from("matches").update({home_goals:Number(h),away_goals:Number(a)}).eq("id",id);
- if(error)alert(
+ cons
