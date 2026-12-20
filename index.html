@@ -65,7 +65,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px;min-width:520px}th,td{
  <h2>👑 دخول المنظم</h2>
  <input id="adminEmail" type="email" placeholder="البريد الإلكتروني">
  <input id="adminPassword" type="password" placeholder="كلمة المرور">
- <button type="button" id="loginOrganizerButton">دخول لوحة الإدارة</button>
+ <button type="button" id="loginOrganizerButton" onclick="loginOrganizer()">دخول لوحة الإدارة</button>
  <div id="loginMessage" class="msg hidden"></div>
 </section>
 
@@ -163,6 +163,7 @@ async function loginOrganizer(){
  }catch(e){showMsg("loginMessage","حدث خطأ: "+(e?.message||String(e)),"error")}
  finally{if(button)button.disabled=false}
 }
+window.loginOrganizer=loginOrganizer;
 $("loginOrganizerButton").addEventListener("click",loginOrganizer);
 async function adminLogout(){await db.auth.signOut();$("adminPanel").classList.add("hidden");$("adminLoginSection").classList.remove("hidden")}
 function adminTab(tab){if(tab==="matches")loadMatchesAdmin();if(tab==="standings")loadStandingsAdmin();if(tab==="registrations")loadRegistrations();if(tab==="teams")loadTeamsAdmin();if(tab==="seasons")loadSeasonsAdmin();if(tab==="news")loadNewsAdmin()}
@@ -203,5 +204,4 @@ async function generateRounds(){
  if(!confirm(`سيتم إنشاء ${rounds} جولة و${matchCount} مباراة لـ ${teams.length} فريقاً بنظام الذهاب فقط. هل تريد المتابعة؟`))return;
  const {error}=await db.from("matches").insert(fixtures);
  if(error){alert("تعذر إنشاء الجولات: "+error.message);return}
- alert(`تم إنشاء ${rounds} جولة بنجاح، بإجمالي ${matchCount} مباراة.`);
- loadMatchesAdmin(
+ alert(`تم إنشاء ${rounds
