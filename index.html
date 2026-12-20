@@ -64,7 +64,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px;min-width:520px}th,td{
  <h2>👑 دخول المنظم</h2>
  <input id="adminEmail" type="email" placeholder="البريد الإلكتروني">
  <input id="adminPassword" type="password" placeholder="كلمة المرور">
- <button onclick="adminLogin()">دخول لوحة الإدارة</button>
+ <button type="button" onclick="loginOrganizer()">دخول لوحة الإدارة</button>
  <div id="loginMessage" class="msg hidden"></div>
 </section>
 
@@ -145,7 +145,7 @@ $("registrationForm").addEventListener("submit",async e=>{
  else{$("registrationForm").reset();showMsg("message","✅ تم إرسال طلبك بنجاح، وهو الآن قيد مراجعة المنظم.","success")}
  $("submitButton").disabled=false;
 });
-async function adminLogin(){
+async function loginOrganizer(){
  showMsg("loginMessage","جارٍ التحقق...");
  const {error}=await db.auth.signInWithPassword({email:$("adminEmail").value.trim(),password:$("adminPassword").value});
  if(error){showMsg("loginMessage","تعذر الدخول: "+error.message,"error");return}
@@ -207,4 +207,4 @@ async function enterScore(id,oldHome,oldAway){
  const a=prompt("أدخل أهداف الفريق الثاني:",oldAway??"");if(a===null)return;
  if(!/^\d+$/.test(h)||!/^\d+$/.test(a)){alert("اكتب أرقاماً صحيحة من صفر فما فوق.");return}
  const {error}=await db.from("matches").update({home_goals:Number(h),away_goals:Number(a)}).eq("id",id);
- if(error)alert("تعذر حفظ النتيجة: "+e
+ if(error)alert(
