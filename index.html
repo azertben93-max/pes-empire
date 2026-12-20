@@ -226,7 +226,7 @@ async function deleteMatch(id){if(!confirm("هل تريد حذف المبارا�
 async function loadStandingsAdmin(){let html="<h3>الترتيب والمتأهلون</h3>";for(const l of leagues){const d=await getLeagueData(l.id);if(d.error)throw d.error;html+=`<div class="item"><h3>${esc(l.name)}</h3>${standingsHTML(makeStandings(d.teams,d.matches),d.matches)}</div>`}$("adminContent").innerHTML=html}
 async function loadRegistrations(){
  const [{data,error},{data:ls,error:le}]=await Promise.all([db.from("registrations").select("*").order("created_at",{ascending:false}),db.from("leagues").select("*").order("id")]);if(error||le)throw error||le;
- const {data:teams,error:te}=await db.from("teams").select("id,team_name");if(te)throw te;
+ const {data:teams,error:te}=await db.from("clubs").select("id,name");if(te)throw te;
  $("adminContent").innerHTML=`<h3>طلبات التسجيل</h3><div class="row"><select id="regFilter" onchange="filterRegistrations()"><option value="all">كل الطلبات</option><option value="pending">قيد المراجعة</option><option value="approved">مقبول</option><option value="rejected">مرفوض</option></select><button onclick="loadRegistrations()">تحديث</button></div><div id="registrationAdminList"></div>`;
  window.registrationCache=data||[];window.registrationLeagueCache=ls||[];window.registrationTeamCache=teams||[];renderRegistrations("all");await updatePendingBadge();
 }
