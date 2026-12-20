@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PES EMPIRE</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>if(!window.supabase){document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>')}</script>
 <style>
 :root{--gold:#d5a72b;--bg:#090909;--panel:#171717;--line:#51401c;--muted:#aaa}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(rgba(5,8,13,.84),rgba(5,8,13,.96)),url('https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&w=2000&q=85') center/cover fixed;color:#fff;font-family:Arial,sans-serif;min-height:100vh;position:relative;isolation:isolate}
@@ -85,7 +86,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px;min-width:520px}th,td{
 <script>
 const SUPABASE_URL="https://eimxtybsbddpjrlfqoil.supabase.co";
 const SUPABASE_KEY="sb_publishable_z_-S6pzvDomE7l4gm0mACw_KRcC8gYZ";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const db=window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY) : null;
 const FLAGS={es:"🇪🇸",it:"🇮🇹",en:"🏴",fr:"🇫🇷"};
 const NAMES={es:"الدوري الإسباني",it:"الدوري الإيطالي",en:"الدوري الإنجليزي",fr:"الدوري الفرنسي"};
 let seasons=[],leagues=[],selectedSeason="S3",activeLeague=null;
@@ -95,6 +96,7 @@ function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function showMsg(id,text,type=""){const e=$(id);e.textContent=text;e.className="msg "+type;e.classList.remove("hidden")}
 function seasonLabel(s){return `${s.name} (${s.id})${s.is_active?" — الحالي":""}`}
 async function init(){
+ if(!db){const note="تعذر تحميل خدمة قاعدة البيانات. تحقق من اتصال الإنترنت ثم حدّث الصفحة.";const box=$("loginMessage");if(box)showMsg("loginMessage",note,"error");return}
  const [sr,lr]=await Promise.all([db.from("seasons").select("*").order("id"),db.from("leagues").select("*").order("id")]);
  seasons=(sr.data||[]).filter(s=>!["S1","S2"].includes(String(s.id).toUpperCase()));
  leagues=lr.data||[];
@@ -149,7 +151,7 @@ async function loginOrganizer(){
  const button=$("loginOrganizerButton");
  try{
   showMsg("loginMessage","جارٍ التحقق...");
-  if(!window.supabase){showMsg("loginMessage","تعذر تحميل خدمة تسجيل الدخول. حدّث الصفحة وحاول مجدداً.","error");return}
+  if(!db){showMsg("loginMessage","تعذر تحميل خدمة تسجيل الدخول. تحقق من اتصال الإنترنت ثم حدّث الصفحة.","error");return}
   const email=$("adminEmail").value.trim(),password=$("adminPassword").value;
   if(!email||!password){showMsg("loginMessage","أدخل البريد الإلكتروني وكلمة المرور أولاً.","error");return}
   if(button)button.disabled=true;
@@ -202,10 +204,4 @@ async function generateRounds(){
  const {error}=await db.from("matches").insert(fixtures);
  if(error){alert("تعذر إنشاء الجولات: "+error.message);return}
  alert(`تم إنشاء ${rounds} جولة بنجاح، بإجمالي ${matchCount} مباراة.`);
- loadMatchesAdmin();
-}
-
-async function createMatch(){
- const league_id=$("newMatchLeague").value,round_number=Number($("newMatchRound").value),home_team=$("newMatchHome").value,away_team=$("newMatchAway").value;
- if(!round_number||round_number<1||!home_team||!away_team||home_team===away_team){alert("أدخل رقم الجولة واختر فريقين مختلفين.");return}
- cons
+ loadMatchesAdmin(
