@@ -239,6 +239,59 @@ async function setRegistrationStatus(id,status){
  const {error}=await db.from("registrations").update({status}).eq("id",id);if(error){if(error.code==="23505")return alert("هذا الفريق مرتبط بطلب آخر نشط. راجع الطلبات.");return alert(errText(error))}
  await loadRegistrations();await refreshRegistrationOptions();
 }
+     
+async function loadTeamsForRegistration(){
+  const leagueId=$("registrationLeague").value;
+  const sel=$("registrationTeam");
+  const info=$("teamAvailabilityInfo");
+
+  sel.innerHTML='<option value="">جارٍ تحميل الفرق...</option>';
+  sel.disabled=true;
+
+  if(!leagueId){
+    sel.innerHTML='<option value="">اختر الدوري أولاً</option>';
+    info.textContent="ستظهر الفرق المتاحة بعد اختيار الدوري.";
+    return;
+  }
+
+  try{
+    const {data:clubs,error:ce}=await db
+      .from("clubs")
+      .select("id,name")
+      .eq("league_id",leagueId)
+      .order("name");
+
+    if(ce) throw ce;
+
+    const {data:reserved,error:re}=await db
+      .from("registrations")
+      .select("team_id")
+      .eq("season_id",String(activeRegistrationSeason.id))
+      .in("status",["pending","approved"])
+      .not("team_id","is",null);
+
+    if(re) throw re;
+
+    const used=new Set((reserved||[]).map(r=>String(r.team_id)));
+    teamsCache=(clubs||[]).filter(c=>!used.has(String(c.id)));
+
+    sel.innerHTML='<option value="">اختر الفريق</option>'+
+      teamsCache.map(c=>
+        `<option value="${esc(c.id)}">${esc(c.name)}</option>`
+      ).join("");
+
+    sel.disabled=!teamsCache.length;
+
+    info.textContent=teamsCache.length
+      ? `يوجد ${teamsCache.length} فريقاً متاحاً في هذا الدوري.`
+      : "لا توجد فرق متاحة حالياً في هذا الدوري.";
+
+  }catch(e){
+    sel.innerHTML='<option value="">تعذر تحميل الفرق</option>';
+    info.textContent="تعذر تحميل الفرق: "+errText(e);
+  }
+}
+
 async function loadTeamsAdmin(){const [{data:teams,error},{data:ls,error:le}]=await Promise.all([db.from("teams").select("*").order("league_id").order("team_name"),db.from("leagues").select("*").order("id")]);if(error||le)throw error||le;$("adminContent").innerHTML=`<h3>إدارة الفرق</h3><div class="item"><h3>إضافة فريق</h3><input id="newTeamName" placeholder="اسم الفريق"><select id="newTeamLeague">${ls.map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join("")}</select><button class="green" onclick="addTeam()">إضافة الفريق</button></div><h3>الفرق الحالية</h3>${teams.map(t=>`<div class="item row"><span><b>${esc(t.team_name)}</b> <span class="small">(${esc(t.league_id)})</span></span><button class="secondary" onclick="renameTeam('${t.id}','${esc(t.team_name).replace(/'/g,"&#39;")}')">تعديل الاسم</button><button class="danger" onclick="deleteTeam('${t.id}')">حذف</button></div>`).join("")||"لا توجد فرق."}`}
 async function addTeam(){const name=$("newTeamName").value.trim(),league_id=$("newTeamLeague").value;if(!name)return alert("اكتب اسم الفريق.");const {error}=await db.from("teams").insert({team_name:name,league_id});if(error)return alert(errText(error));await loadTeamsAdmin()}
 async function renameTeam(id,old){const name=prompt("اسم الفريق الجديد:",old);if(name===null||!name.trim())return;const {error}=await db.from("teams").update({team_name:name.trim()}).eq("id",id);if(error)return alert(errText(error));await loadTeamsAdmin()}
