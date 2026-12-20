@@ -384,4 +384,85 @@ async function generateRounds(){
  if(!confirm(`سيتم إنشاء ${rounds} جولة و${matchCount} مباراة لـ ${teams.length} فريقاً بنظام الذهاب فقط. هل تريد المتابعة؟`))return;
  const {error}=await db.from("matches").insert(fixtures);
  if(error){alert("تعذر إنشاء الجولات: "+error.message);return}
- alert(`تم إنشاء ${rounds
+ 
+alert(`تم إنشاء ${rounds} جولة و${matchCount} مباراة بنجاح.`);
+await loadMatchesAdmin();
+}
+
+async function closeRound(){
+ const leagueId=$("closeLeague").value;
+ const round=Number($("closeRoundNo").value);
+ if(!leagueId||!Number.isInteger(round)||round<1)
+  return alert("اختر الدوري وأدخل رقم جولة صحيحاً.");
+
+ const {data,error}=await db.from("matches")
+  .select("id,home_goals,away_goals")
+  .eq("league_id",leagueId)
+  .eq("round_number",round);
+
+ if(error)return alert(error.message);
+ if(!data.length)return alert("لا توجد مباريات في هذه الجولة.");
+ if(data.some(m=>m.home_goals===null||m.away_goals===null))
+  return alert("لا يمكن إنهاء الجولة قبل تسجيل جميع النتائج.");
+
+ const {error:saveError}=await db.from("round_status").upsert({
+  season_id:selectedSeason,
+  league_id:leagueId,
+  round_number:round,
+  is_closed:true
+ },{onConflict:"season_id,league_id,round_number"});
+
+ if(saveError)return alert("تعذر إنهاء الجولة: "+saveError.message);
+ alert("تم إنهاء الجولة بنجاح.");
+ await loadMatchesAdmin();
+}
+
+async function createMatch(){
+ const league=$("newMatchLeague").value;
+ const round=Number($("newMatchRound").value);
+ const home=$("newMatchHome").value;
+ const away=$("newMatchAway").value;
+
+ if(!Number.isInteger(round)||round<1)return alert("أدخل رقم جولة صحيحاً.");
+ if(!home||!away||home===away)return alert("اختر فريقين مختلفين.");
+ const {error}=await db.from("matches").insert({
+  league_id:league,round_number:round,home_team:home,away_team:away
+ });
+ if(error)return alert(error.message);
+ alert("تم إنشاء المباراة.");
+ await loadMatchesAdmin();
+}
+
+async function enterScore(id,oldHome,oldAway){
+ const h=prompt("أدخل أهداف الفريق الأول:",oldHome??"");
+ if(h===null)return;
+ const a=prompt("أدخل أهداف الفريق الثاني:",oldAway??"");
+ if(a===null)return;
+ if(!/^\d+$/.test(h)||!/^\d+$/.test(a))
+  return alert("أدخل أرقاماً صحيحة للأهداف.");
+ const {error}=await db.from("matches").update({
+  home_goals:Number(h),away_goals:Number(a)
+ }).eq("id",id);
+ if(error)return alert(error.message);
+ await loadMatchesAdmin();
+}
+
+async function deleteMatch(id){
+ if(!confirm("هل تريد حذف هذه المباراة؟"))return;
+ const {error}=await db.from("matches").delete().eq("id",id);
+ if(error)return alert(error.message);
+ await loadMatchesAdmin();
+}
+
+window.adminTab=adminTab;
+window.adminLogout=adminLogout;
+window.generateRounds=generateRounds;
+window.closeRound=closeRound;
+window.createMatch=createMatch;
+window.enterScore=enterScore;
+window.deleteMatch=deleteMatch;
+
+init();
+</script>
+</body>
+</html>
