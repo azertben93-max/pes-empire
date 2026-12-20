@@ -232,7 +232,7 @@ async function loadRegistrations(){
 }
 function filterRegistrations(){renderRegistrations($("regFilter").value)}
 function renderRegistrations(filter){const rows=(window.registrationCache||[]).filter(r=>filter==="all"||r.status===filter);$("registrationAdminList").innerHTML=rows.length?rows.map(r=>{const team=window.registrationTeamCache.find(t=>String(t.id)===String(r.team_id));return `<div class="item"><b>${esc(r.game_username)}</b><p class="small">Player ID: ${esc(r.player_id)} | التقييم: ${esc(r.squad_rating)} | الدوري: ${esc(window.registrationLeagueCache.find(l=>String(l.id)===String(r.league_id))?.name||r.league_id)} | الفريق: ${esc(team?.team_name||"لم يختر فريقاً")} | الموسم: ${esc(r.season_id)} | الحالة: ${esc(r.status)}</p><p class="small">التواصل: ${esc(r.contact||"غير متوفر")}</p><div class="row"><button class="green" onclick="setRegistrationStatus('${r.id}','approved')">قبول</button><button class="danger" onclick="setRegistrationStatus('${r.id}','rejected')">رفض</button><button class="secondary" onclick="setRegistrationStatus('${r.id}','pending')">إعادة للمراجعة</button></div></div>`}).join(""):"لا توجد طلبات بهذا التصنيف."} 
- ."}
+ 
 async function setRegistrationStatus(id,status){
  const r=(window.registrationCache||[]).find(x=>String(x.id)===String(id));if(!r)return;
  if(status==="approved"){const {count,error}=await db.from("registrations").select("*",{count:"exact",head:true}).eq("season_id",String(r.season_id)).eq("league_id",r.league_id).in("status",["pending","approved"]);if(error)return alert(errText(error));if(count>10)return alert("تجاوز عدد الطلبات النشطة الحد الأقصى.");}
