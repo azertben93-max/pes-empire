@@ -43,6 +43,9 @@ table{width:100%;border-collapse:collapse;margin-top:10px;min-width:520px}th,td{
   <form id="registrationForm">
    <input id="game_username" placeholder="اسمك داخل اللعبة" maxlength="60" required>
    <input id="player_id" placeholder="Player ID" maxlength="60" required>
+   <label for="registrationLeague" class="muted">اختر الدوري (10 لاعبين كحد أقصى لكل دوري)</label>
+   <select id="registrationLeague" required><option value="">جارٍ تحميل الدوريات والمقاعد...</option></select>
+   <div id="leagueCapacityInfo" class="small">يتم احتساب اللاعبين المقبولين فقط.</div>
    <input id="squad_rating" type="number" min="1" max="5000" placeholder="تقييم التشكيلة" required>
    <input id="contact" placeholder="رقم واتساب أو وسيلة تواصل (اختياري)" maxlength="60">
    <button id="submitButton" type="submit">إرسال طلب التسجيل</button>
@@ -105,14 +108,18 @@ table{width:100%;border-collapse:collapse;margin-top:10px;min-width:520px}th,td{
 <section id="adminPanel" class="panel admin-box hidden">
  <div class="row"><h2>👑 لوحة المنظم</h2><button class="danger" onclick="adminLogout()">تسجيل الخروج</button></div>
  <div class="nav">
-  <button onclick="adminTab('matches')">المباريات والنتائج</button>
-  <button onclick="adminTab('standings')">الترتيب والمتأهلون</button>
-  <button onclick="adminTab('registrations')">طلبات التسجيل <span id="pendingBadge" class="status hidden">0</span></button>
-  <button onclick="adminTab('teams')">الفرق</button>
-  <button onclick="adminTab('seasons')">المواسم</button>
-  <button onclick="adminTab('news')">الأخبار والإعلانات</button>
+  <button type="button" onclick="window.adminTab('matches')">المباريات والنتائج</button>
+  <button type="button" onclick="window.adminTab('standings')">الترتيب والمتأهلون</button>
+  <button type="button" onclick="window.adminTab('registrations')">طلبات التسجيل <span id="pendingBadge" class="status hidden">0</span></button>
+  <button type="button" onclick="window.adminTab('teams')">⚽ إدارة الفرق وإضافة فريق</button>
+  <button type="button" onclick="window.adminTab('seasons')">المواسم</button>
+  <button type="button" onclick="window.adminTab('news')">✍️ كتابة الأخبار والإعلانات</button>
  </div>
- <div id="adminContent"></div>
+ <div class="row" style="margin:10px 0">
+  <button type="button" class="green" onclick="window.adminTab('teams')">➕ إضافة فريق</button>
+  <button type="button" class="secondary" onclick="window.adminTab('news')">✍️ كتابة إعلان جديد</button>
+ </div>
+ <div id="adminContent" aria-live="polite"><p class="hint">اختر أداة من لوحة المنظم للبدء.</p></div>
 </section>
 </main>
 <footer>PES EMPIRE © 2026</footer>
@@ -120,6 +127,85 @@ table{width:100%;border-collapse:collapse;margin-top:10px;min-width:520px}th,td{
 const SUPABASE_URL="https://eimxtybsbddpjrlfqoil.supabase.co";
 const SUPABASE_KEY="sb_publishable_z_-S6pzvDomE7l4gm0mACw_KRcC8gYZ";
 const db=window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY) : null; window.pesEmpireDb=db;
+const FLAGS={es:"🇪🇸",it:"🇮🇹",en:"🏴",fr:"🇫🇷"};
+const NAMES={es:"الدوري الإسباني",it:"الدوري الإيطالي",en:"الدوري الإنجليزي",fr:"الدوري الفرنسي"};
+let seasons=[],leagues=[],selectedSeason="S3",activeLeague=null,activeRegistrationSeason=null,leagueApprovedCounts={};
+
+const $=id=>document.getElementById(id);
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function showMsg(id,text,type=""){const e=$(id);e.textContent=text;e.className="msg "+type;e.classList.remove("hidden")}
+function seasonLabel(s){return `${s.name} (${s.id})${s.is_active?" — الحالي":""}`}
+async function init(){
+ if(!db){const note="تعذر تحميل خدمة قاعدة البيانات. تحقق من اتصال الإنترنت ثم حدّث الصفحة.";const box=$("loginMessage");if(box)showMsg("loginMessage",note,"error");return}
+ const [sr,lr]=await Promise.all([db.from("seasons").select("*").order("id"),db.from("leagues").select("*").order("id")]);
+ if(sr.error||lr.error){showMsg("message","تعذر تحميل بيانات المواسم أو الدوريات: "+(sr.error||lr.error).message,"error");return}
+ seasons=(sr.data||[]).filter(s=>!["S1","S2"].includes(String(s.id).toUpperCase()));
+ leagues=lr.data||[];
+ activeRegistrationSeason=seasons.find(s=>s.is_active===true)||null;
+ if(!seasons.some(s=>s.id==="S3"))seasons.unshift({id:"S3",name:"الموسم الثالث",is_active:false});
+ $("season").innerHTML=seasons.map(s=>`<option value="${esc(s.id)}" ${s.is_active?"selected":""}>${esc(seasonLabel(s))}</option>`).join("");
+ selectedSeason=$("season").value||activeRegistrationSeason?.id||"S3";
+ const active=seasons.find(s=>s.id===selectedSeason);$("seasonLaunchPublic").textContent=active?.start_date?"ينطلق الموسم يوم: "+new Date(active.start_date+"T12:00:00").toLocaleDateString("ar-MA",{year:"numeric",month:"long",day:"numeric"}):"لم يحدد المنظم موعد الانطلاق بعد.";
+ loadNewsPublic();
+ $("leagueTiles").innerHTML=leagues.map(l=>`<div class="league-tile" onclick="openLeague('${esc(l.id)}')"><div class="flag">${esc(l.flag||FLAGS[l.id]||"⚽")}</div><h3>${esc(l.name)}</h3></div>`).join("");
+ await refreshRegistrationOptions();
+}
+$("season").addEventListener("change",e=>{selectedSeason=e.target.value;if(activeLeague)openLeague(activeLeague)});
+function goHome(){$("leaguePage").classList.add("hidden");$("home").classList.remove("hidden");window.scrollTo(0,0)}
+function makeStandings(teams,matches){
+ const map={};teams.forEach(t=>map[t.id]={id:t.id,name:t.team_name,played:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,pts:0});
+ matches.forEach(m=>{if(m.home_goals===null||m.away_goals===null||!map[m.home_team]||!map[m.away_team])return;
+  const h=map[m.home_team],a=map[m.away_team],hg=Number(m.home_goals),ag=Number(m.away_goals);
+  h.played++;a.played++;h.gf+=hg;h.ga+=ag;a.gf+=ag;a.ga+=hg;
+  if(hg>ag){h.w++;a.l++;h.pts+=3}else if(hg<ag){a.w++;h.l++;a.pts+=3}else{h.d++;a.d++;h.pts++;a.pts++}
+ });
+ return Object.values(map).map(t=>({...t,gd:t.gf-t.ga})).sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf||a.name.localeCompare(b.name));
+}
+function resultDots(teamId,matches){
+ const played=matches.filter(m=>m.home_goals!==null&&m.away_goals!==null&&(m.home_team===teamId||m.away_team===teamId)).sort((a,b)=>Number(b.round_number)-Number(a.round_number)).slice(0,5).reverse();
+ return `<div class="form-dots" title="آخر النتائج">${played.map(m=>{const isHome=m.home_team===teamId,h=Number(m.home_goals),a=Number(m.away_goals),mine=isHome?h:a,other=isHome?a:h;return `<span class="form-dot ${mine>other?"win":mine<other?"loss":"draw"}"></span>`}).join("")||"—"}</div>`;
+}
+function standingsHTML(rows,matches=[]){return `<table><tr><th>#</th><th>الفريق</th><th>لعب</th><th>فاز</th><th>تعادل</th><th>خسر</th><th>له</th><th>عليه</th><th>الفارق</th><th>النقاط</th><th>آخر النتائج</th></tr>${rows.map((t,i)=>`<tr class="${i<4?"top4":""}"><td>${i+1}${i<4?" 🏆":""}</td><td>${esc(t.name)}</td><td>${t.played}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${t.gf}</td><td>${t.ga}</td><td>${t.gd}</td><td><b>${t.pts}</b></td><td>${resultDots(t.id,matches)}</td></tr>`).join("")}</table><div class="stat-grid"><div class="stat">أفضل هجوم<b>${esc([...rows].filter(x=>x.played>0).sort((a,b)=>b.gf-a.gf)[0]?.name||"—")}</b><span class="small">${[...rows].filter(x=>x.played>0).sort((a,b)=>b.gf-a.gf)[0]?.gf??0} هدف</span></div><div class="stat">أفضل دفاع<b>${esc([...rows].filter(x=>x.played>0).sort((a,b)=>a.ga-b.ga)[0]?.name||"—")}</b><span class="small">${[...rows].filter(x=>x.played>0).sort((a,b)=>a.ga-b.ga)[0]?.ga??0} هدف مستقبَل</span></div></div>`}
+
+async function getLeagueData(id){
+ const [tr,mr]=await Promise.all([db.from("teams").select("*").eq("league_id",id).order("team_name"),db.from("matches").select("*").eq("league_id",id).order("round_number")]);
+ return {teams:tr.data||[],matches:mr.data||[],error:tr.error||mr.error};
+}
+async function openLeague(id){
+ activeLeague=id;$("home").classList.add("hidden");$("leaguePage").classList.remove("hidden");
+ const l=leagues.find(x=>x.id===id);$("leagueTitle").textContent=(l?.flag||FLAGS[id]||"⚽")+" "+(l?.name||NAMES[id]||id);
+ $("seasonTitle").textContent="الموسم المختار: "+selectedSeason+" — ملاحظة: جدول المباريات الحالي غير مرتبط بحقل موسم داخل قاعدة البيانات.";
+ const [cr,data]=await Promise.all([db.from("clubs").select("*").eq("league_id",id).order("name"),getLeagueData(id)]);
+ $("clubsList").innerHTML=(cr.data||[]).map(c=>`<div class="item">${c.logo_url?`<img src="${esc(c.logo_url)}" style="width:38px;height:38px;object-fit:contain" alt="">`:""} <b>${esc(c.name)}</b></div>`).join("")||"لا توجد أندية.";
+ $("standingsPublic").innerHTML=standingsHTML(makeStandings(data.teams,data.matches),data.matches);
+ const names=Object.fromEntries(data.teams.map(t=>[t.id,t.team_name]));
+ const {data:closedRounds}=await db.from("round_status").select("round_number,is_closed").eq("season_id",selectedSeason).eq("league_id",id);const closedSet=new Set((closedRounds||[]).filter(x=>x.is_closed).map(x=>x.round_number));
+ $("matchesPublic").innerHTML=`<table><tr><th>الجولة</th><th>الحالة</th><th>الفريق الأول</th><th>النتيجة</th><th>الفريق الثاني</th></tr>${data.matches.map(m=>`<tr><td>${m.round_number}</td><td>${closedSet.has(m.round_number)?"🔒 منتهية":"مفتوحة"}</td><td>${esc(names[m.home_team]||"؟")}</td><td>${m.home_goals??"—"} - ${m.away_goals??"—"}</td><td>${esc(names[m.away_team]||"فريق")}</td></tr>`).join("")}</table>`||"لا توجد مباريات.";
+}
+async function refreshRegistrationOptions(){
+ const select=$("registrationLeague"),info=$("leagueCapacityInfo"),submit=$("submitButton");
+ if(!activeRegistrationSeason){select.innerHTML='<option value="">التسجيل غير متاح حالياً</option>';select.disabled=true;submit.disabled=true;info.textContent="لا يوجد موسم نشط حالياً. يرجى انتظار تفعيل الموسم من المنظم.";return}
+ const {data,error}=await db.from("registrations").select("league_id").eq("season_id",String(activeRegistrationSeason.id)).eq("status","approved");
+ if(error){select.innerHTML='<option value="">تعذر تحميل المقاعد</option>';select.disabled=true;submit.disabled=true;info.textContent="تعذر تحميل عدد المقاعد: "+error.message;return}
+ leagueApprovedCounts={};(data||[]).forEach(r=>{if(r.league_id)leagueApprovedCounts[r.league_id]=(leagueApprovedCounts[r.league_id]||0)+1});
+ select.innerHTML='<option value="">اختر الدوري</option>'+leagues.map(l=>{const count=leagueApprovedCounts[l.id]||0,full=count>=10;return `<option value="${esc(l.id)}" ${full?"disabled":""}>${esc(l.flag||FLAGS[l.id]||"⚽")} ${esc(l.name)} — ${count}/10 ${full?"(مكتمل)":"(متاح: "+(10-count)+")"}</option>`}).join("");
+ select.disabled=!leagues.length;submit.disabled=!leagues.length;info.textContent="الموسم: "+activeRegistrationSeason.name+" — يتم احتساب المقبولين فقط، والطلبات المعلقة لا تخصم مقاعد.";
+}
+$("registrationLeague").addEventListener("change",()=>{const id=$("registrationLeague").value,l=leagues.find(x=>x.id===id),count=leagueApprovedCounts[id]||0;$("leagueCapacityInfo").textContent=l?`${l.name}: ${count}/10 مقبولين، والمتاح ${Math.max(0,10-count)} مقعد.`:"اختر الدوري لعرض المقاعد المتاحة."});
+$("registrationForm").addEventListener("submit",async e=>{
+ e.preventDefault();const leagueId=$("registrationLeague").value;
+ if(!activeRegistrationSeason){showMsg("message","لا يوجد موسم نشط، التسجيل متوقف حالياً.","error");return}
+ if(!leagueId){showMsg("message","يرجى اختيار الدوري أولاً.","error");return}
+ if((leagueApprovedCounts[leagueId]||0)>=10){showMsg("message","اكتمل عدد اللاعبين في هذا الدوري. اختر دورياً آخر.","error");await refreshRegistrationOptions();return}
+ $("submitButton").disabled=true;
+ const payload={game_username:$("game_username").value.trim(),player_id:$("player_id").value.trim(),squad_rating:$("squad_rating").value,contact:$("contact").value.trim()||null,status:"pending",league_id:leagueId,season_id:String(activeRegistrationSeason.id)};
+ const {error}=await db.from("registrations").insert(payload);
+ if(error)showMsg("message","تعذر إرسال الطلب: "+error.message,"error");
+ else{$("registrationForm").reset();showMsg("message","✅ تم إرسال طلبك بنجاح، وهو الآن قيد مراجعة المنظم.","success");await refreshRegistrationOptions()}
+ $("submitButton").disabled=false;
+});
+async function loginOrganizer(){
+ const button=$("lognull; window.pesEmpireDb=db;
 const FLAGS={es:"🇪🇸",it:"🇮🇹",en:"🏴",fr:"🇫🇷"};
 const NAMES={es:"الدوري الإسباني",it:"الدوري الإيطالي",en:"الدوري الإنجليزي",fr:"الدوري الفرنسي"};
 let seasons=[],leagues=[],selectedSeason="S3",activeLeague=null;
