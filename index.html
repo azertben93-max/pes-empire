@@ -60,7 +60,8 @@ footer{text-align:center;color:#8392a8;padding:20px}
    <button id="submitButton" type="submit">إرسال طلب التسجيل</button>
   </form><div id="message" class="msg hidden"></div>
  </div>
- <div class="panel"><h2>📞 التواصل مع المنظم</h2><p>للاستفسارات والتنسيق: <b dir="ltr">0771297443</b></p><a href="https://wa.me/212771297443" target="_blank" rel="noopener"><button type="button" class="green">التواصل عبر واتساب</button></a></div>
+ <div class="panel"><h2>💬 جروب بطولات بيس</h2><p class="muted">مرحبا بالجميع 🤍⚽ انضم إلى مجموعة PES EMPIRE لمتابعة البطولات والتسجيلات.</p><a href="https://chat.whatsapp.com/EFiGB9TJsokKRXzugUbtXe?s=cl&amp;p=a&amp;mlu=4&amp;ilr=4&amp;iam=2" target="_blank" rel="noopener"><button type="button" class="green">الانضمام إلى مجموعة واتساب</button></a></div>
+  <div class="panel"><h2>📞 التواصل مع المنظم</h2><p>للاستفسارات والتنسيق: <b dir="ltr">0771297443</b></p><a href="https://wa.me/212771297443" target="_blank" rel="noopener"><button type="button" class="green">التواصل عبر واتساب</button></a></div>
 </section>
 
 <section id="competitions" class="hidden">
@@ -185,7 +186,7 @@ $("registrationForm").addEventListener("submit",async e=>{
   const payload={game_username:$("game_username").value.trim(),player_id:$("player_id").value.trim(),squad_rating:Number($("squad_rating").value),contact:$("contact").value.trim()||null,status:"pending",league_id:leagueId,season_id:String(activeRegistrationSeason.id),team_id:teamId};
   const {error}=await db.from("registrations").insert(payload);
   if(error){if(error.code==="23505")throw new Error("هذا الفريق حجزه لاعب آخر للتو. اختر فريقاً آخر.");throw error}
-  $("registrationForm").reset();$("registrationTeam").innerHTML='<option value="">اختر الدوري أولاً</option>';showMsg("message","✅ تم إرسال طلبك بنجاح، وهو الآن قيد مراجعة المنظم. احتفظ باسم اللعبة وPlayer ID للاستفسار عن الحالة.","success");await refreshRegistrationOptions();
+  $("registrationForm").reset();$("registrationForm").classList.add("hidden");$("registrationTeam").innerHTML='<option value="">اختر الدوري أولاً</option>';showMsg("message","✅ لقد أرسلت طلبك، انتظر قرار المنظم.","success");await refreshRegistrationOptions();
  }catch(e2){showMsg("message","تعذر إرسال الطلب: "+errText(e2),"error")}finally{btn.disabled=false}
 });
 async function loadNewsPublic(){const box=$("newsPublic");try{const {data,error}=await db.from("announcements").select("*").order("created_at",{ascending:false}).limit(10);if(error)throw error;box.innerHTML=(data||[]).length?data.map(n=>`<div class="item"><b>${esc(n.title)}</b><p>${esc(n.body)}</p><span class="small">${n.created_at?new Date(n.created_at).toLocaleString("ar-MA"):""}</span></div>`).join(""):"لا توجد إعلانات حالياً."}catch(e){box.textContent="تعذر تحميل الإعلانات: "+errText(e)}}
@@ -211,7 +212,8 @@ async function loadMatchesAdmin(){
  <div class="item"><h3>🔒 إنهاء جولة</h3><div class="row"><select id="closeLeague">${(ls||[]).map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join("")}</select><input id="closeRoundNo" type="number" min="1" placeholder="رقم الجولة"></div><button class="danger" onclick="closeRound()">إنهاء الجولة</button></div>
  <h3>⚽ إنشاء مباراة يدوياً</h3><div class="row"><select id="newMatchLeague">${(ls||[]).map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join("")}</select><input id="newMatchRound" type="number" min="1" placeholder="رقم الجولة"><select id="newMatchHome">${teamOpts}</select><select id="newMatchAway">${teamOpts}</select></div><button onclick="createMatch()">إنشاء المباراة</button>
  <h3>المباريات المسجلة</h3>${(matches||[]).map(m=>`<div class="item"><b>${esc(m.league_id)} — الجولة ${m.round_number}</b><p>${esc(teams.find(t=>t.id===m.home_team)?.team_name||"فريق")} <b>${m.home_goals??"—"} - ${m.away_goals??"—"}</b> ${esc(teams.find(t=>t.id===m.away_team)?.team_name||"فريق")}</p><button class="green" onclick="enterScore('${m.id}',${m.home_goals??"null"},${m.away_goals??"null"})">تسجيل / تعديل النتيجة</button><button class="danger" onclick="deleteMatch('${m.id}')">حذف المباراة</button></div>`).join("")||"لا توجد مباريات."}`;
-  }
+}
+   }
 async function generateRounds(){
  const leagueId=$("autoLeague").value;if(!leagueId)return alert("اختر الدوري أولاً.");const {data:teams,error}=await db.from("teams").select("id,team_name").eq("league_id",leagueId).order("team_name");if(error)return alert(errText(error));if(!teams||teams.length<2)return alert("أضف فريقين على الأقل.");
  const {data:existing,error:ex}=await db.from("matches").select("id").eq("league_id",leagueId).limit(1);if(ex)return alert(errText(ex));if(existing?.length)return alert("توجد مباريات سابقة في هذا الدوري. لم يتم إنشاء جدول جديد منعاً للتكرار.");
@@ -231,9 +233,8 @@ async function loadRegistrations(){
  window.registrationCache=data||[];window.registrationLeagueCache=ls||[];window.registrationTeamCache=teams||[];renderRegistrations("all");await updatePendingBadge();
 }
 function filterRegistrations(){renderRegistrations($("regFilter").value)}
-function renderRegistrations(filter){const rows=(window.registrationCache||[]).filter(r=>filter==="all"||r.status===filter);$("registrationAdminList").innerHTML=rows.length?rows.map(r=>{const team=window.registrationTeamCache.find(t=>String(t.id)===String(r.team_id));return `<div class="item"><b>${esc(r.game_username)}</b><p class="small">Player ID: ${esc(r.player_id)} | التقييم: ${esc(r.squad_rating)} | الدوري: ${esc(window.registrationLeagueCache.find(l=>String(l.id)===String(r.league_id))?.name||r.league_id)} | الفريق: ${esc(team?.team_name||"لم يختر فريقاً")} | الموسم: ${esc(r.season_id)} | الحالة: ${esc(r.status)}</p><p class="small">التواصل: ${esc(r.contact||"غير متوفر")}</p><div class="row"><button class="green" onclick="setRegistrationStatus('${r.id}','approved')">قبول</button><button class="danger" onclick="setRegistrationStatus('${r.id}','rejected')">رفض</button><button class="secondary" onclick="setRegistrationStatus('${r.id}','pending')">إعادة للمراجعة</button></div></div>`}).join(""):"لا توجد طلبات بهذا التصنيف."} 
- 
-async function setRegistrationStatus(id,status){
+function renderRegistrations(filter){const rows=(window.registrationCache||[]).filter(r=>filter==="all"||r.status===filter);$("registrationAdminList").innerHTML=rows.length?rows.map(r=>{const team=window.registrationTeamCache.find(t=>String(t.id)===String(r.team_id));return `<div class="item"><b>${esc(r.game_username)}</b><p class="small">Player ID: ${esc(r.player_id)} | التقييم: ${esc(r.squad_rating)} | الدوري: ${esc(window.registrationLeagueCache.find(l=>String(l.id)===String(r.league_id))?.name||r.league_id)} | الفريق: ${esc(team?.name||"لم يختر فريقاً")} | الموسم: ${esc(r.season_id)} | الحالة: ${esc(r.status)}</p><p class="small">التواصل: ${esc(r.contact||"غير متوفر")}</p><div class="row"><button class="green" onclick="setRegistrationStatus('${r.id}','approved')">قبول</button><button class="danger" onclick="setRegistrationStatus('${r.id}','rejected')">رفض</button><button class="secondary" onclick="setRegistrationStatus('${r.id}','pending')">إعادة للمراجعة</button></div></div>`}).join(""):"لا توجد طلبات بهذا التصنيف."}
+ async function setRegistrationStatus(id,status){
  const r=(window.registrationCache||[]).find(x=>String(x.id)===String(id));if(!r)return;
  if(status==="approved"){const {count,error}=await db.from("registrations").select("*",{count:"exact",head:true}).eq("season_id",String(r.season_id)).eq("league_id",r.league_id).in("status",["pending","approved"]);if(error)return alert(errText(error));if(count>10)return alert("تجاوز عدد الطلبات النشطة الحد الأقصى.");}
  const {error}=await db.from("registrations").update({status}).eq("id",id);if(error){if(error.code==="23505")return alert("هذا الفريق مرتبط بطلب آخر نشط. راجع الطلبات.");return alert(errText(error))}
@@ -310,3 +311,4 @@ init();
 </script>
 </body>
 </html>
+    
